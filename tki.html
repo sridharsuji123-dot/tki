@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siddara Betta Trek Registration</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    body{
+      font-family: Arial, sans-serif;
+      background:#000;color:#fff;display:flex;justify-content:center;align-items:center;
+      min-height:100vh;margin:0
+    }
+    .container{
+      background:#111;padding:25px;border-radius:12px;width:95%;max-width:420px;
+      box-shadow:0 0 15px rgba(255,77,166,0.4) /* pink glow */
+    }
+    h2{ text-align:center;color:#ff4da6;margin-bottom:15px } /* pink title */
+    label{ display:block;margin-top:10px;font-size:14px }
+    input,select{
+      width:100%;padding:10px;margin-top:5px;border-radius:8px;border:none;background:#222;color:#fff;font-size:14px
+    }
+    input::placeholder{ color:#aaa }
+    button{
+      margin-top:20px;width:100%;padding:12px;background:#ff4da6;color:#000;border:none;border-radius:8px;
+      font-size:16px;font-weight:bold;cursor:pointer;transition:.3s
+    }
+    button:hover{ background:#e60073 } /* darker pink */
+    .message{ margin-top:15px;padding:10px;border-radius:8px;text-align:center;font-size:14px;display:none }
+    .success{ background:#0f0;color:#000 }
+    .error{ background:#f00;color:#fff }
+    .note{ font-size:13px;margin-top:12px;color:#ccc;text-align:justify }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Siddara Betta Trek</h2>
+
+    <form id="regForm" autocomplete="off">
+      <label>Registration No</label>
+      <input type="text" name="regno" placeholder="Enter Registration Number" required />
+
+      <label>Full Name</label>
+      <input type="text" name="fullname" placeholder="Enter your full name" required autocapitalize="words" />
+
+      <label>Mobile Number</label>
+      <input type="tel" name="mobile" placeholder="10-digit mobile number" pattern="[0-9]{10}" maxlength="10" inputmode="numeric" required />
+
+      <label>Emergency Mobile Number</label>
+      <input type="tel" name="emergency" placeholder="10-digit emergency number" pattern="[0-9]{10}" maxlength="10" inputmode="numeric" required />
+
+      <label>Year</label>
+      <select name="year" required>
+        <option value="">-- Select Year --</option>
+        <option>1st Year</option><option>2nd Year</option><option>3rd Year</option>
+      </select>
+
+      <label>Course</label>
+      <select name="course" required>
+        <option value="">-- Select Course --</option>
+        <option>BCA</option><option>BCom</option><option>BBA</option><option>BA</option>
+      </select>
+
+      <label>Section</label>
+      <select name="section" required>
+        <option value="">-- Select Section --</option>
+        <option>A</option><option>B</option><option>C</option><option>D</option><option>E</option>
+      </select>
+
+      <label>Payment Mode</label>
+      <select name="payment" id="paymentMode" required>
+        <option value="">-- Select Payment Mode --</option>
+        <option value="Cash">Cash</option>
+        <option value="Online">Online</option>
+      </select>
+
+      <button id="submitBtn" type="submit">Register</button>
+    </form>
+
+    <div id="msgBox" class="message"></div>
+
+    <p class="note">
+     ⚠️ For <b>Online Payment</b>: Please be patient during the transaction. Do not exit the page or refresh.
+      If money is lost due to interruption, we are <b>not responsible</b>.<br><br>
+      ✅ Online payments are confirmed immediately.<br>
+      ✅ Your registration will be confirmed after you make the cash payment to the coordinator.
+    </p>
+  </div>
+
+<script>
+  const form = document.getElementById("regForm");
+  const msgBox = document.getElementById("msgBox");
+  const btn = document.getElementById("submitBtn");
+
+  // TODO: replace with your deployed Google Apps Script Web App URL
+  const scriptURL = "https://script.google.com/macros/s/AKfycbwgPCZveXTEfbgKa4rifM_gR6ibVUNxV-xqo4w4QtpV2EI5ndAqMchypSjhU7izaJYVCg/exec";
+
+  function showMessage(type, text) {
+    msgBox.className = "message " + (type === "success" ? "success" : "error");
+    msgBox.textContent = text;
+    msgBox.style.display = "block";
+  }
+
+  function setLoading(isLoading){
+    btn.disabled = isLoading;
+    btn.textContent = isLoading ? "Please wait…" : "Register";
+  }
+
+  function getData(formEl){
+    const data = {};
+    new FormData(formEl).forEach((v,k)=>data[k]=String(v).trim());
+    return data;
+  }
+
+  async function postToSheet(payloadObj){
+    const payload = new URLSearchParams(payloadObj).toString();
+
+    // iOS/Safari friendly POST
+    return fetch(scriptURL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: payload,
+      mode: "no-cors",
+      cache: "no-store",
+      keepalive: true
+    });
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    msgBox.style.display = "none";
+
+    const data = getData(form);
+
+    // validations
+    if (!data.regno || !data.fullname || !data.mobile || !data.emergency || !data.year || !data.course || !data.section || !data.payment) {
+      setLoading(false);
+      showMessage("error", "❌ Please fill all fields correctly.");
+      return;
+    }
+    if (!/^\d{10}$/.test(data.mobile) || !/^\d{10}$/.test(data.emergency)) {
+      setLoading(false);
+      showMessage("error", "❌ Mobile numbers must be 10 digits.");
+      return;
+    }
+
+    // CASH
+    if (data.payment === "Cash") {
+      try {
+        await postToSheet({ ...data, paymentId: "Cash_Payment" });
+        showMessage("success", "✅ Registered! Please pay ₹400 to the coordinator.");
+        form.reset();
+      } catch (err) {
+        showMessage("error", "❌ Network error. Try again.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // ONLINE
+    if (data.payment === "Online") {
+      const options = {
+        key: "rzp_live_RBDc3QF6Te4Xjy", // <-- replace with your Razorpay Key ID
+        amount: 100,
+        currency: "INR",
+        name: "Siddara Betta Trek",
+        description: "Registration Fee",
+        handler: async function (response) {
+          try {
+            await postToSheet({ ...data, paymentId: response.razorpay_payment_id });
+            showMessage("success", "✅ Paid successfully! Payment ID: " + response.razorpay_payment_id);
+            form.reset();
+          } catch (err) {
+            showMessage("error", "❌ Payment ok, but saving failed. Contact coordinator.");
+          } finally {
+            setLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setLoading(false);
+            showMessage("error", "❌ Payment cancelled or closed.");
+          }
+        },
+        theme: { color: "#ff4da6" } // pink to match UI
+      };
+
+      // Opening immediately in the same click flow helps avoid iOS popup blocking
+      try {
+        const rzp = new Razorpay(options);
+        rzp.open();
+      } catch (err) {
+        setLoading(false);
+        showMessage("error", "❌ Couldn’t open payment window. Check pop-up blocker.");
+      }
+    }
+  });
+</script>
+</body>
+</html>
